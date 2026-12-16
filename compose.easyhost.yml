@@ -1,0 +1,61 @@
+services:
+  web:
+    build:
+      context: ./savefunds-angular
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    mem_limit: 64m
+    depends_on:
+      - api
+    networks:
+      default:
+      edge:
+        aliases:
+          - savefunds-web
+
+  api:
+    build:
+      context: ./savefunds-backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DATABASE_URL: jdbc:postgresql://db:5432/savefunds
+      DATABASE_USERNAME: savefunds
+      DATABASE_PASSWORD: ${SAVEFUNDS_DB_PASSWORD:?Set a dedicated database password}
+      JWT_SECRET: ${SAVEFUNDS_JWT_SECRET:?Set a dedicated signing secret}
+      CORS_ALLOWED_ORIGINS: https://savefunds.be
+      APP_FRONTEND_URL: https://savefunds.be
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 192m
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=30"]
+    environment:
+      POSTGRES_DB: savefunds
+      POSTGRES_USER: savefunds
+      POSTGRES_PASSWORD: ${SAVEFUNDS_DB_PASSWORD:?Set a dedicated database password}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U savefunds -d savefunds"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - database:/var/lib/postgresql/data
+
+networks:
+  edge:
+    external: true
+    name: edufacile-prod_default
+
+volumes:
+  database:
