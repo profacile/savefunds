@@ -2,7 +2,7 @@
 
 Date : 16 novembre 2026.
 
-Statut : orientation produit retenue, à détailler avant implémentation. Ce document décrit une évolution fonctionnelle ; il ne constitue pas une migration SQL ni une fonctionnalité déjà disponible.
+Ce document présente le cadrage initial de la V2. La branche `develop` intègre le dossier mensuel, la synthèse TVA par période et le score de santé financière calculé à partir des comptes annuels BNB.
 
 ## Positionnement
 
