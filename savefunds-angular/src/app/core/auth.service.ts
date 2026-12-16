@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { AuthResponse, MessageResponse, User } from './models';
 
-const API_URL = 'http://localhost:8080';
+import { API_URL } from './api-url';
 const TOKEN_KEY = 'savefunds.jwt';
 const USER_KEY = 'savefunds.user';
 

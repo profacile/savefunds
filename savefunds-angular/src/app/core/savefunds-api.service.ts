@@ -17,7 +17,7 @@ import {
   VigilanceResult
 } from './models';
 
-const API_URL = 'http://localhost:8080';
+import { API_URL } from './api-url';
 
 export type ExpenseKind = 'ACHAT' | 'VENTE' | 'AVOIR_ACHAT' | 'AVOIR_VENTE';
 
