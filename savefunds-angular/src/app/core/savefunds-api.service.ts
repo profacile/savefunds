@@ -19,9 +19,125 @@ import {
 
 const API_URL = 'http://localhost:8080';
 
+export type ExpenseKind = 'ACHAT' | 'VENTE' | 'AVOIR_ACHAT' | 'AVOIR_VENTE';
+
+export interface MonthlyExpense {
+  id: number;
+  date: string;
+  description: string;
+  amount: number;
+  originalName: string | null;
+  status: 'TRANSMIS' | 'A_COMPLETER' | 'VALIDE';
+  reviewNote: string | null;
+  kind: ExpenseKind;
+  vatBase: number | null;
+  vatAmount: number | null;
+  deductibleVat: number | null;
+  vatRevision: number;
+}
+
+interface VatTotals {
+  base: number;
+  invoicedVat: number;
+  confirmedDeduction: number;
+}
+
+export interface VatSummary {
+  start: string;
+  end: string;
+  sales: VatTotals;
+  purchases: VatTotals;
+  missingAmounts: number;
+  missingOriginals: number;
+  deductionToReview: number;
+  documentsToReview: number;
+  documents: MonthlyExpense[];
+}
+
+export interface MonthlyExpenseEvent {
+  type: string;
+  note: string | null;
+  time: string;
+}
+
+export interface BnbFinancialHealth {
+  reference: string;
+  periodStart: string | null;
+  periodEnd: string | null;
+  model: string;
+  pdfUrl: string;
+  methodVersion: string;
+  score: number | null;
+  indicators: {
+    key: string;
+    numeratorCode: string;
+    numerator: number | null;
+    denominatorCode: string;
+    denominator: number | null;
+    percent: number | null;
+    points: number | null;
+    scale: { percent: number; points: number }[];
+    unavailableReason: string | null;
+  }[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class SaveFundsApiService {
   constructor(private readonly http: HttpClient) {}
+
+  calculateBnbFinancialHealth(companyId: number): Observable<BnbFinancialHealth> {
+    return this.http.post<BnbFinancialHealth>(
+      `${API_URL}/api/v1/companies/${companyId}/bnb/annual-accounts/financial-health`, {}
+    );
+  }
+
+  listMonthlyExpenses(companyId: number, month: string): Observable<MonthlyExpense[]> {
+    return this.http.get<MonthlyExpense[]>(this.monthlyExpensesUrl(companyId), { params: { month } });
+  }
+
+  getVatSummary(companyId: number, month: string, quarter: boolean): Observable<VatSummary> {
+    return this.http.get<VatSummary>(`${this.monthlyExpensesUrl(companyId)}/vat-summary`, {
+      params: { month, quarter }
+    });
+  }
+
+  updateExpenseVat(companyId: number, expense: MonthlyExpense, kind: ExpenseKind,
+                   base: number | null, vat: number | null): Observable<void> {
+    return this.http.put<void>(`${this.monthlyExpensesUrl(companyId)}/${expense.id}/vat`, {
+      kind, base, vat, revision: expense.vatRevision
+    });
+  }
+
+  addMonthlyExpense(companyId: number, data: FormData): Observable<void> {
+    return this.http.post<void>(this.monthlyExpensesUrl(companyId), data);
+  }
+
+  completeMonthlyExpense(companyId: number, id: number, data: FormData): Observable<void> {
+    return this.http.post<void>(`${this.monthlyExpensesUrl(companyId)}/${id}/complete`, data);
+  }
+
+  reviewMonthlyExpense(companyId: number, expense: MonthlyExpense, status: string, note: string,
+                       deductibleVat: number | null): Observable<void> {
+    return this.http.put<void>(`${this.monthlyExpensesUrl(companyId)}/${expense.id}/review`, {
+      status, note, deductibleVat, vatRevision: expense.vatRevision
+    });
+  }
+
+  monthlyExpenseHistory(companyId: number, id: number): Observable<MonthlyExpenseEvent[]> {
+    return this.http.get<MonthlyExpenseEvent[]>(`${this.monthlyExpensesUrl(companyId)}/${id}/history`);
+  }
+
+  downloadExpenseOriginal(companyId: number, id: number): Observable<Blob> {
+    return this.http.get(`${this.monthlyExpensesUrl(companyId)}/${id}/original`, { responseType: 'blob' });
+  }
+
+  exportMonthlyExpenses(companyId: number, month: string): Observable<Blob> {
+    return this.http.get(`${this.monthlyExpensesUrl(companyId)}/export`, { params: { month }, responseType: 'blob' });
+  }
+
+  private monthlyExpensesUrl(companyId: number): string {
+    return `${API_URL}/api/v1/companies/${companyId}/monthly-expenses`;
+  }
 
   getEnterpriseByUser(userId: number): Observable<Enterprise> {
     return this.http.get<Enterprise>(`${API_URL}/api/v1/companies/user/${userId}`);

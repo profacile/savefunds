@@ -1,4 +1,4 @@
-﻿<main class="app-shell">
+<main class="app-shell">
     <aside class="sidebar">
         <div class="brand">
             <span class="brand-logo"><img src="/assets/logo-savefunds.jpeg" alt="SaveFunds"></span>
@@ -20,8 +20,11 @@
                 <button type="button" [class.active]="currentView() === 'PROFILE'"
                         (click)="setView('PROFILE')">{{ t('myProfile') }}
                 </button>
+                <button type="button" [class.active]="currentView() === 'MONTHLY'"
+                        (click)="setView('MONTHLY')">Dossier mensuel
+                </button>
                 <button type="button" [class.active]="currentView() === 'DETAIL'" [disabled]="!enterprise()"
-                        (click)="setView('DETAIL')">{{ t('companyFile') }}
+                        (click)="setView('DETAIL')">Santé financière
                 </button>
                 <button type="button" [class.active]="currentView() === 'SOURCES'"
                         (click)="setView('SOURCES')">{{ t('financialSources') }}
@@ -32,6 +35,9 @@
                 </button>
                 <button type="button" [class.active]="currentView() === 'DASHBOARD'"
                         (click)="setView('DASHBOARD')">{{ t('dashboard') }}
+                </button>
+                <button type="button" [class.active]="currentView() === 'MONTHLY'"
+                        (click)="setView('MONTHLY')">Dossier mensuel
                 </button>
                 <button type="button" [class.active]="currentView() === 'AUDIT'"
                         (click)="setView('AUDIT')">{{ t('audit') }}
@@ -120,13 +126,13 @@
                     } @else if (isAccountant()) {
                         <div class="profile-responsibilities">
                             <span>Surveiller les clients a risque et les donnees obsoletes</span>
-                            <span>Valider ou conditionner les demandes de retrait et paiement</span>
+                            <span>Vérifier les justificatifs et demander des précisions</span>
                             <span>Conserver une trace des notes internes et decisions</span>
                         </div>
                     } @else {
                         <div class="profile-responsibilities">
                             <span>Importer les donnees BNB, banque ou bilan</span>
-                            <span>Simuler un retrait avant de le realiser</span>
+                            <span>Préparer un dossier mensuel de justificatifs</span>
                             <span>Partager une situation lisible avec le comptable</span>
                         </div>
                     }
@@ -199,7 +205,7 @@
                     <div class="panel-head">
                         <div>
                             <p class="eyebrow">Avis comptables</p>
-                            <h2>Reponses aux demandes de retrait</h2>
+                            <h2>Historique des avis comptables</h2>
                         </div>
                     </div>
                     <div class="access-list">
@@ -766,6 +772,29 @@
                     }
                 </div>
             </section>
+        } @else if (currentView() === 'MONTHLY') {
+            @if (isAccountant()) {
+                <label>Entreprise
+                    <select [ngModel]="selectedClient()"
+                            (ngModelChange)="selectClient($event)">
+                        <option [ngValue]="null">Choisir une entreprise</option>
+                        @for (client of accountantClients(); track client.companyId) {
+                            <option [ngValue]="client">{{ client.name }}</option>
+                        }
+                    </select>
+                </label>
+                @for (client of selectedClient() ? [selectedClient()!] : []; track client.companyId) {
+                    <sf-monthly-expenses [companyId]="client.companyId" [companyName]="client.name" [accountant]="true" />
+                }
+            } @else if (enterprise(); as company) {
+                <sf-monthly-expenses [companyId]="company.id" [companyName]="displayEnterpriseName(company)" />
+            } @else {
+                <p>Ajoutez une entreprise depuis votre profil pour ouvrir le dossier mensuel.</p>
+            }
+        } @else if (currentView() === 'DETAIL' && enterprise()) {
+            @for (company of enterprise() ? [enterprise()!] : []; track company.id) {
+                <sf-bnb-financial-health [companyId]="company.id" />
+            }
         } @else if (!enterprise()) {
             <section class="setup-panel">
                 <div>
@@ -848,102 +877,6 @@
                     <span>{{ t('consolidatedConfidence') }} {{ snapshot()?.confidenceScore || 0 }}%</span>
                 </article>
             </section>
-
-            @if (currentView() === 'DETAIL') {
-                <section class="panel source-selector-panel">
-                    <div>
-                        <p class="eyebrow">{{ t('sourceActive') }}</p>
-                        <h2>{{ selectedSource() === 'AUTO' ? t('autoSaveFunds') : sourceLabel(selectedSource()) }}</h2>
-                        <p class="muted">{{ t('sourceHint') }}</p>
-                    </div>
-                    <div class="source-select-grid">
-                        @for (source of availableSources(); track source.value) {
-                            <button type="button" [class.selected]="selectedSource() === source.value"
-                                    [disabled]="!source.available" (click)="selectFinancialSource(source.value)">
-                                <strong>{{ source.label }}</strong>
-                                <small>{{ source.available ? t('available') : t('noDataAvailable') }}</small>
-                            </button>
-                        }
-                    </div>
-                </section>
-
-                <section class="dashboard-grid">
-                    <article class="panel indicators-panel">
-                        <div class="panel-head">
-                            <div>
-                                <p class="eyebrow">{{ t('consolidatedIndicators') }}</p>
-                                <h2>{{ t('hierarchyCalculation') }}</h2>
-                            </div>
-                        </div>
-
-                        @if (!snapshots().length) {
-                            <div class="empty-state">
-                                <strong>{{ t('importSourceStart') }}</strong>
-                                <span>{{ t('importSourceHint') }}</span>
-                                <button class="btn btn-primary" type="button"
-                                        (click)="setView('SOURCES')">{{ t('goToFinancialSources') }}
-                                </button>
-                            </div>
-                        } @else {
-                            <div class="indicator-source-table">
-                                <div class="indicator-source-row table-head">
-                                    <span>{{ t('indicator') }}</span>
-                                    <span>{{ t('value') }}</span>
-                                    <span>{{ t('sourceUsed') }}</span>
-                                    <span>{{ t('confidence') }}</span>
-                                </div>
-                                <div class="indicator-source-row">
-                                    <strong>{{ t('treasury') }}</strong>
-                                    <span>{{ money(displayedSnapshot()?.cashBalance) }}</span>
-                                    <small [class.warning-text]="sourceIndicators().cashBalance.warning">{{ sourceIndicators().cashBalance.label }} {{ sourceIndicators().cashBalance.date }}</small>
-                                    <span>{{ sourceIndicators().cashBalance.confidence }}%</span>
-                                </div>
-                                <div class="indicator-source-row">
-                                    <strong>{{ t('monthlyRevenue') }}</strong>
-                                    <span>{{ money(displayedSnapshot()?.monthlyRevenue) }}</span>
-                                    <small [class.warning-text]="sourceIndicators().revenue.warning">{{ sourceIndicators().revenue.label }} {{ sourceIndicators().revenue.date }}</small>
-                                    <span>{{ sourceIndicators().revenue.confidence }}%</span>
-                                </div>
-                                <div class="indicator-source-row">
-                                    <strong>{{ t('expenses') }}</strong>
-                                    <span>{{ money(displayedSnapshot()?.monthlyExpenses) }}</span>
-                                    <small [class.warning-text]="sourceIndicators().expenses.warning">{{ sourceIndicators().expenses.label }} {{ sourceIndicators().expenses.date }}</small>
-                                    <span>{{ sourceIndicators().expenses.confidence }}%</span>
-                                </div>
-                                <div class="indicator-source-row">
-                                    <strong>{{ t('directorCurrentAccount') }}</strong>
-                                    <span>{{ currentAccountDaysLabel(displayedSnapshot()?.directorCurrentAccountDebtorDays ?? null) }}</span>
-                                    <small [class.warning-text]="sourceIndicators().currentAccount.warning">{{ sourceIndicators().currentAccount.label }} {{ sourceIndicators().currentAccount.date }}</small>
-                                    <span>{{ sourceIndicators().currentAccount.confidence }}%</span>
-                                </div>
-                            </div>
-
-                            <div class="active-sources">
-                                <button type="button" [class.available]="sourceIndicators().cashBalance.available"
-                                        [disabled]="!sourceIndicators().cashBalance.available"
-                                        title="Source utilisee automatiquement selon la hierarchie">
-                                    Tresorerie: {{ sourceIndicators().cashBalance.label }}
-                                </button>
-                                <button type="button" [class.available]="sourceIndicators().revenue.available"
-                                        [disabled]="!sourceIndicators().revenue.available"
-                                        title="Source utilisee automatiquement selon la hierarchie">
-                                    CA: {{ sourceIndicators().revenue.label }}
-                                </button>
-                                <button type="button" [class.available]="sourceIndicators().expenses.available"
-                                        [disabled]="!sourceIndicators().expenses.available"
-                                        title="Source utilisee automatiquement selon la hierarchie">
-                                    Charges: {{ sourceIndicators().expenses.label }}
-                                </button>
-                                <button type="button" [class.available]="sourceIndicators().currentAccount.available"
-                                        [disabled]="!sourceIndicators().currentAccount.available"
-                                        title="Source utilisee automatiquement selon la hierarchie">
-                                    CC: {{ sourceIndicators().currentAccount.label }}
-                                </button>
-                            </div>
-                        }
-                    </article>
-                </section>
-            }
 
             <section class="content-grid">
                 @if (currentView() === 'SOURCES') {
@@ -1079,97 +1012,6 @@
                     </article>
                 }
 
-                @if (currentView() === 'DETAIL') {
-                    <article class="panel decision-panel">
-                        <div class="panel-head">
-                            <div>
-                                <p class="eyebrow">{{ t('decision') }}</p>
-                                <h2>{{ t('simulateWithdrawal') }}</h2>
-                            </div>
-                            @if (result()) {
-                                <span class="status-pill decision-{{ result()?.globalDecision }}">{{ result()?.globalDecision }}</span>
-                            }
-                        </div>
-
-                        <div class="simulation-form">
-                            <div class="field">
-                                <label>{{ t('decisionType') }}</label>
-                                <select name="decisionType" [(ngModel)]="decisionType">
-                                    <option value="RETRAIT_DIRIGEANT">Retrait dirigeant</option>
-                                    <option value="PAIEMENT_FOURNISSEUR">Paiement fournisseur</option>
-                                    <option value="DEPENSE_EXCEPTIONNELLE">Depense exceptionnelle</option>
-                                </select>
-                            </div>
-                            <div class="field">
-                                <label>{{ t('requestedAmount') }}</label>
-                                <input name="withdrawalAmount" type="number" [(ngModel)]="withdrawalAmount">
-                            </div>
-                            <button class="btn btn-primary" type="button" [disabled]="!displayedSnapshot()"
-                                    (click)="simulate()">{{ t('analyze') }}
-                            </button>
-                        </div>
-
-                        @if (result()) {
-                            <div class="result-grid">
-                                <div><small>{{ t('before') }}</small><strong>{{ money(result()?.cashBefore) }}</strong>
-                                </div>
-                                <div><small>{{ t('after') }}</small><strong>{{ money(result()?.cashAfter) }}</strong>
-                                </div>
-                                <div>
-                                    <small>{{ t('maxRecommended') }}</small><strong>{{ money(result()?.maxRecommendedAmount) }}</strong>
-                                </div>
-                            </div>
-
-                            <p class="decision-text">{{ result()?.globalExplanation }}</p>
-                            <p class="decision-text warning-text">
-                                Le montant maximum recommande est une borne indicative, pas une autorisation automatique.
-                                La decision reste conditionnee par la fraicheur des donnees, les echeances fiscales et l'avis comptable.
-                            </p>
-
-                            <div class="indicator-list">
-                                @for (indicator of result()?.indicators || []; track indicator.code) {
-                                    <div class="indicator-row">
-                                        <span class="status-pill decision-{{ indicator.decision }}">{{ indicator.decision }}</span>
-                                        <div>
-                                            <strong>{{ indicator.label }}</strong>
-                                            <small>{{ indicator.explanation }}</small>
-                                        </div>
-                                    </div>
-                                }
-                            </div>
-
-                            <div class="advice-box">
-                                <div class="field">
-                                    <label>Message au comptable</label>
-                                    <textarea rows="3" [(ngModel)]="adviceComment"></textarea>
-                                </div>
-                                <button class="btn btn-secondary" type="button" (click)="requestAccountantAdvice()">
-                                    Demander l'avis de mon comptable
-                                </button>
-                            </div>
-                        }
-
-                        <div class="simulation-history">
-                            <div class="panel-head">
-                                <div>
-                                    <p class="eyebrow">Historique</p>
-                                    <h2>Simulations recentes</h2>
-                                </div>
-                            </div>
-                            @for (log of simulationHistory(); track log.id) {
-                                <div class="history-row">
-                                    <div class="history-meta">
-                                        <time>{{ log.createdAt | date:'dd/MM/yyyy HH:mm' }}</time>
-                                        <small>{{ log.userEmail }}</small>
-                                    </div>
-                                    <strong>{{ formatAuditDetails(log.details) }}</strong>
-                                </div>
-                            } @empty {
-                                <p class="muted">Aucune simulation enregistree pour cette entreprise.</p>
-                            }
-                        </div>
-                    </article>
-                }
 
             </section>
         }

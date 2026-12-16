@@ -3,6 +3,12 @@
 
 SaveFunds est une application de vigilance financiere pour PME/SRL belges.
 
+## Migration V2 — précomptabilité et collaboration
+
+L’orientation V2 retenue le 16 novembre 2026 vise à aider les entrepreneurs à rassembler leurs dépenses et justificatifs, préparer leur dossier avec leur comptable et identifier les actions à effectuer. Le premier périmètre proposé couvre les pièces, les échanges, les statuts de traitement et l’export ; il ne remplace pas une comptabilité complète.
+
+Voir [Migration V2 : positionnement, périmètre et étapes](docs/MIGRATION_V2.md). Il s’agit d’une orientation produit documentée, pas de fonctionnalités déjà implémentées. Les sections suivantes décrivent le socle technique existant.
+
 Le projet est organise en monorepo :
 
 - `savefunds-backend` : API Spring Boot, moteur de vigilance, ingestion de donnees financieres.

@@ -1,0 +1,23 @@
+:host { display: block; }
+.monthly { padding: clamp(16px, 3vw, 30px); background: white; border: 1px solid #dfe6ee; border-radius: 16px; }
+header, .expense, .fields, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+header, .expense { justify-content: space-between; }
+form, .detail { margin-block: 20px; padding: 16px; background: #f3f6fa; border-radius: 12px; }
+.fields { align-items: end; margin-block: 12px; }
+label, .expense > div { display: grid; gap: 5px; }
+label { margin-block: 6px; }
+.expense { border-top: 1px solid #dfe6ee; padding-block: 12px; }
+.expense > div:first-child { flex: 1 1 12rem; overflow-wrap: anywhere; }
+.detail textarea { width: min(100%, 36rem); min-height: 65px; }
+input, select, textarea, button { font: inherit; border: 1px solid #c4cfdb; border-radius: 7px; padding: 8px; }
+.vat-summary { margin-block: 20px; padding: 16px; border: 1px solid #dfe6ee; border-radius: 12px; }
+.vat-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.vat-totals article { padding: 12px; background: #f3f6fa; border-radius: 8px; }
+.vat-totals h4 { margin: 0; }
+.vat-totals dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; }
+.vat-totals dd { margin: 0; font-weight: 600; }
+summary { cursor: pointer; margin-block: 8px; }
+button { cursor: pointer; color: white; background: #174875; }
+button.secondary { color: #174875; background: white; }
+button:disabled { opacity: .55; cursor: default; }
+.error, .missing { color: #972527; }

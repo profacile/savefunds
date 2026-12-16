@@ -1,0 +1,188 @@
+<section class="monthly">
+  <header>
+    <div>
+      <h2>{{ companyName() }}</h2>
+      <label>Mois <input #monthInput type="month" [value]="month()" [disabled]="busy()" (change)="changeMonth(monthInput.value)"></label>
+    </div>
+    <button type="button" [disabled]="busy() || !items().length" (click)="export()">Exporter le dossier ZIP</button>
+  </header>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+  @if (!accountant()) {
+    <form (ngSubmit)="add(original)" #expenseForm="ngForm">
+      <h3>Ajouter une pièce</h3>
+      <div class="fields">
+        <label>Date <input name="date" type="date" [(ngModel)]="date" required></label>
+        <label>Description <input name="description" [(ngModel)]="description" maxlength="200" required></label>
+        <label>Type
+          <select name="kind" [(ngModel)]="kind">
+            @for (option of kinds; track option.value) { <option [ngValue]="option.value">{{ option.label }}</option> }
+          </select>
+        </label>
+        <label>Montant TTC en EUR <input name="amount" type="number" [(ngModel)]="amount" min="0.01" step="0.01" required></label>
+        <label>Base HTVA en EUR <input name="vatBase" type="number" [(ngModel)]="vatBase" min="0" step="0.01"></label>
+        <label>TVA sur la pièce en EUR <input name="vatAmount" type="number" [(ngModel)]="vatAmount" min="0" step="0.01"></label>
+        <label>Justificatif <input #original type="file" accept=".pdf,.jpg,.jpeg,.png,.xml,.ubl"></label>
+      </div>
+      <p>Saisissez les notes de crédit en positif. Laissez les deux champs TVA vides si les montants sont à vérifier.</p>
+      <button type="submit" [disabled]="busy() || expenseForm.invalid">Enregistrer la pièce</button>
+    </form>
+  }
+
+  <section class="vat-summary" aria-labelledby="vat-heading">
+    <header>
+      <h3 id="vat-heading">Synthèse TVA</h3>
+      <label>Période
+        <select [ngModel]="quarter" (ngModelChange)="changePeriod($event)" [disabled]="busy()">
+          <option [ngValue]="false">Mois sélectionné</option>
+          <option [ngValue]="true">Trimestre du mois sélectionné</option>
+        </select>
+      </label>
+    </header>
+    @if (summary(); as report) {
+      <p>Pièces datées du {{ report.start | date:'dd/MM/yyyy' }} au {{ report.end | date:'dd/MM/yyyy' }}.
+        Les totaux reprennent les montants saisis, après déduction des notes de crédit.</p>
+      @if (report.documents.length) {
+        <div class="vat-totals">
+          <article>
+            <h4>Ventes</h4>
+            <dl>
+              <dt>Base HTVA</dt><dd>{{ report.sales.base | currency:'EUR' }}</dd>
+              <dt>TVA facturée</dt><dd>{{ report.sales.invoicedVat | currency:'EUR' }}</dd>
+            </dl>
+          </article>
+          <article>
+            <h4>Achats</h4>
+            <dl>
+              <dt>Base HTVA</dt><dd>{{ report.purchases.base | currency:'EUR' }}</dd>
+              <dt>TVA sur les pièces</dt><dd>{{ report.purchases.invoicedVat | currency:'EUR' }}</dd>
+              <dt>Déduction confirmée</dt><dd>{{ report.purchases.confirmedDeduction | currency:'EUR' }}</dd>
+            </dl>
+          </article>
+        </div>
+        <p>Montants à compléter <strong>{{ report.missingAmounts }}</strong> ·
+          Originaux manquants <strong>{{ report.missingOriginals }}</strong> ·
+          Pièces à vérifier <strong>{{ report.documentsToReview }}</strong> ·
+          Déductions à confirmer <strong>{{ report.deductionToReview }}</strong></p>
+        <details>
+          <summary>Voir les {{ report.documents.length }} pièces de la période</summary>
+          @for (document of report.documents; track document.id) {
+            <div class="expense">
+              <div>
+                <strong>{{ document.description }}</strong>
+                <span>{{ document.date | date:'dd/MM/yyyy' }} · {{ kindLabel(document.kind) }} · {{ labels[document.status] }}</span>
+                @if (document.vatBase !== null) {
+                  <span>HTVA {{ document.vatBase | currency:'EUR' }} · TVA {{ document.vatAmount | currency:'EUR' }}</span>
+                } @else {
+                  <span class="missing">Montants TVA à compléter</span>
+                }
+              </div>
+              <button type="button" class="secondary" [disabled]="busy()" (click)="select(document)">Ouvrir la pièce</button>
+            </div>
+          }
+        </details>
+      } @else {
+        <p>Aucune pièce enregistrée pour cette période.</p>
+      }
+    }
+  </section>
+
+  <h3>Pièces du mois</h3>
+  @if (items().length) {
+    <p>Justificatifs manquants <strong>{{ missingCount() }}</strong> · Précisions attendues <strong>{{ pendingCount() }}</strong></p>
+  }
+  @if (busy() && !items().length) {
+    <p role="status">Chargement…</p>
+  } @else if (!items().length && !error()) {
+    <p>Aucune pièce pour ce mois.</p>
+  }
+  @for (expense of items(); track expense.id) {
+    <div class="expense">
+      <div>
+        <strong>{{ expense.description }}</strong>
+        <span>{{ expense.date | date:'dd/MM/yyyy' }} · {{ kindLabel(expense.kind) }} · {{ expense.amount | currency:'EUR' }}</span>
+      </div>
+      <div>
+        <span>{{ labels[expense.status] }}</span>
+        @if (expense.originalName) {
+          <button type="button" class="secondary" [disabled]="busy()" (click)="download(expense)">Télécharger l’original</button>
+        } @else {
+          <span class="missing">Justificatif manquant</span>
+        }
+      </div>
+      <button type="button" class="secondary" [disabled]="busy()" (click)="select(expense)">Ouvrir</button>
+    </div>
+  }
+
+  @if (selected(); as expense) {
+    <section class="detail">
+      <h3>{{ expense.description }}</h3>
+      @if (expense.reviewNote) { <p>{{ expense.reviewNote }}</p> }
+      @if (expense.originalName) {
+        <button type="button" class="secondary" [disabled]="busy()" (click)="download(expense)">Télécharger l’original</button>
+      }
+      <p>{{ kindLabel(expense.kind) }} · TTC {{ expense.amount | currency:'EUR' }}
+        @if (expense.vatBase !== null) {
+          · HTVA {{ expense.vatBase | currency:'EUR' }} · TVA {{ expense.vatAmount | currency:'EUR' }}
+        }
+        @if (expense.deductibleVat !== null) { · Déduction confirmée {{ expense.deductibleVat | currency:'EUR' }} }
+      </p>
+      @if (!accountant()) {
+        <details>
+          <summary>Modifier les données TVA</summary>
+          <div class="fields">
+            <label>Type
+              <select [(ngModel)]="editKind">
+                @for (option of kinds; track option.value) { <option [ngValue]="option.value">{{ option.label }}</option> }
+              </select>
+            </label>
+            <label>Base HTVA en EUR <input type="number" [(ngModel)]="editBase" min="0" step="0.01"></label>
+            <label>TVA sur la pièce en EUR <input type="number" [(ngModel)]="editVat" min="0" step="0.01"></label>
+          </div>
+          @if (expense.status === 'VALIDE') {
+            <p>Une modification renverra la pièce au comptable pour vérification.</p>
+          }
+          <button type="button" [disabled]="busy()" (click)="updateVat(expense)">Enregistrer les données TVA</button>
+        </details>
+      }
+      @if (accountant() && expense.status === 'TRANSMIS') {
+        <label>Précision à demander <textarea [(ngModel)]="note" maxlength="1000"></textarea></label>
+        @if (isPurchase(expense) && expense.vatAmount !== null) {
+          <label>TVA déductible à confirmer en EUR
+            <input type="number" [(ngModel)]="deductibleVat" min="0" [max]="expense.vatAmount" step="0.01">
+          </label>
+        }
+        <div class="actions">
+          <button type="button" [disabled]="busy() || !note.trim()" (click)="review(expense, 'A_COMPLETER')">Demander une précision</button>
+          <button type="button" class="secondary" [disabled]="busy() || !expense.originalName"
+                  (click)="review(expense, 'VALIDE')">Valider la pièce</button>
+        </div>
+      } @else if (accountant() && expense.status === 'VALIDE' && isPurchase(expense)
+                    && expense.vatAmount !== null && expense.deductibleVat === null) {
+        <label>TVA déductible à confirmer en EUR
+          <input type="number" [(ngModel)]="deductibleVat" min="0" [max]="expense.vatAmount" step="0.01">
+        </label>
+        <button type="button" [disabled]="busy() || deductibleVat === null"
+                (click)="review(expense, 'VALIDE')">Confirmer la déduction</button>
+      } @else if (!accountant() && (expense.status === 'A_COMPLETER' || !expense.originalName)) {
+        <label>Réponse au comptable <textarea [(ngModel)]="note" maxlength="1000"></textarea></label>
+        @if (!expense.originalName) {
+          <label>Ajouter le justificatif <input #replacementInput type="file" accept=".pdf,.jpg,.jpeg,.png,.xml,.ubl"
+                                               (change)="replacement = replacementInput"></label>
+        }
+        <button type="button" [disabled]="busy() || (!note.trim() && !replacement?.files?.length)"
+                (click)="complete(expense, replacement)">Compléter la pièce</button>
+      }
+      @if (history(); as events) {
+        <h4>Historique</h4>
+        <ul>
+          @for (event of events; track $index) {
+            <li>{{ event.time | date:'dd/MM/yyyy HH:mm' }} · {{ labels[event.type] || event.type }}
+              @if (event.note) { <span> · {{ event.note }}</span> }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</section>

@@ -10,6 +10,8 @@ import be.profacile.savefunds.domain.repository.BnbAnnualAccountsLookupRepositor
 import be.profacile.savefunds.domain.repository.CompanyRepository;
 import be.profacile.savefunds.domain.repository.FinancialSnapshotRepository;
 import be.profacile.savefunds.domain.service.BnbAnnualAccountsService;
+import be.profacile.savefunds.domain.service.BnbFinancialHealth;
+import be.profacile.savefunds.domain.service.BnbFinancialHealth.Dimension;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -95,15 +97,50 @@ public class BnbAnnualAccountsServiceImpl implements BnbAnnualAccountsService {
         }
 
         try {
-            HttpResponse<String> response = httpClient.send(buildRequest(lookup.getCsvUrl()), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() < 200 || response.statusCode() >= 400) {
-                throw new IllegalStateException("BNB CSV HTTP " + response.statusCode());
-            }
-            Map<String, String> values = parseBnbCsv(response.body());
+            Map<String, String> values = downloadCsv(lookup);
             FinancialSnapshot snapshot = toBnbSnapshot(lookup, values);
             return financialSnapshotRepository.save(snapshot);
         } catch (Exception ex) {
             throw new IllegalStateException("Import du CSV BNB impossible: " + ex.getMessage(), ex);
+        }
+    }
+
+    @Override
+    public BnbFinancialHealth financialHealth(Long companyId) {
+        BnbAnnualAccountsLookup lookup = search(companyId);
+        if (lookup.getStatus() != BnbAnnualAccountsStatus.FOUND || lookup.getCsvUrl() == null) {
+            throw new IllegalStateException("Aucun dépôt BNB exploitable pour calculer les indicateurs.");
+        }
+        Map<String, String> values = downloadCsv(lookup);
+        return new BnbFinancialHealth(lookup.getLatestReference(),
+                parseDate(values.get("Accounting period start date")).orElse(null),
+                parseDate(lookup.getLatestPeriodEndDate()).orElse(null),
+                lookup.getLatestModelName(), lookup.getPdfUrl(), List.of(
+                indicator(values, Dimension.CASH, "54/58", "42/48"),
+                indicator(values, Dimension.LIQUIDITY, "29/58", "42/48"),
+                indicator(values, Dimension.SOLVENCY, "10/15", "20/58"),
+                indicator(values, Dimension.PROFITABILITY, "9904", "20/58")));
+    }
+
+    private BnbFinancialHealth.Indicator indicator(Map<String, String> values, Dimension key, String numeratorCode,
+                                                   String denominatorCode) {
+        return BnbFinancialHealth.Indicator.of(key, numeratorCode, amount(values, numeratorCode).orElse(null),
+                denominatorCode, amount(values, denominatorCode).orElse(null));
+    }
+
+    private Map<String, String> downloadCsv(BnbAnnualAccountsLookup lookup) {
+        try {
+            HttpResponse<String> response = httpClient.send(buildRequest(lookup.getCsvUrl()),
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() != 200) {
+                throw new IllegalStateException("Le CSV du dépôt BNB est indisponible.");
+            }
+            return parseBnbCsv(response.body());
+        } catch (java.io.IOException exception) {
+            throw new IllegalStateException("Le CSV du dépôt BNB n'a pas pu être téléchargé.", exception);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Le téléchargement du dépôt BNB a été interrompu.", exception);
         }
     }
 

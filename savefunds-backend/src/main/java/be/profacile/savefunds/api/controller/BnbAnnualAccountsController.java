@@ -11,6 +11,7 @@ import be.profacile.savefunds.domain.enums.AuditAction;
 import be.profacile.savefunds.domain.enums.AuditOutcome;
 import be.profacile.savefunds.domain.service.AuditLogService;
 import be.profacile.savefunds.domain.service.BnbAnnualAccountsService;
+import be.profacile.savefunds.domain.service.BnbFinancialHealth;
 import be.profacile.savefunds.domain.service.CompanyService;
 import be.profacile.savefunds.security.service.CurrentUserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -62,6 +63,12 @@ public class BnbAnnualAccountsController {
                 "Import BNB/CBSO officiel reference=" + snapshot.getSourceReference()
         );
         return financialSnapshotApiMapper.toResponse(snapshot);
+    }
+
+    @PostMapping("/financial-health")
+    public BnbFinancialHealth financialHealth(@PathVariable Long companyId) {
+        assertOwnsCompany(companyId);
+        return bnbAnnualAccountsService.financialHealth(companyId);
     }
 
     private void assertOwnsCompany(Long companyId) {

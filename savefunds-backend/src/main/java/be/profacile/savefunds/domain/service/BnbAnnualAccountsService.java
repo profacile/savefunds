@@ -10,5 +10,7 @@ public interface BnbAnnualAccountsService {
 
     FinancialSnapshot createSnapshotFromLatestDeposit(Long companyId);
 
+    BnbFinancialHealth financialHealth(Long companyId);
+
     Optional<BnbAnnualAccountsLookup> findLatest(Long companyId);
 }

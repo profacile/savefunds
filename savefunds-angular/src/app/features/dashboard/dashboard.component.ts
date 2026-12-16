@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
 import { SaveFundsApiService } from '../../core/savefunds-api.service';
 import { LanguageService } from '../../core/language.service';
+import { MonthlyExpensesComponent } from '../monthly-expenses/monthly-expenses.component';
+import { BnbFinancialHealthComponent } from './bnb-financial-health.component';
 import {
   AccountantClientAccess,
   AccountantClientSummary,
@@ -20,7 +22,7 @@ import {
 } from '../../core/models';
 
 type MockSource = 'mock-bank' | 'mock-balance-sheet';
-type DashboardView = 'PROFILE' | 'DETAIL' | 'SOURCES' | 'DASHBOARD' | 'AUDIT' | 'ADMIN';
+type DashboardView = 'PROFILE' | 'DETAIL' | 'SOURCES' | 'DASHBOARD' | 'AUDIT' | 'ADMIN' | 'MONTHLY';
 type SourceTab = 'BNB' | 'BALANCE' | 'BANK';
 
 interface AccountantClient {
@@ -47,7 +49,7 @@ interface AccountantClient {
 
 @Component({
   selector: 'sf-dashboard',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, MonthlyExpensesComponent, BnbFinancialHealthComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })
@@ -319,9 +321,9 @@ export class DashboardComponent implements OnInit {
     this.loadClientAccessRequests();
   }
 
-  selectClient(client: AccountantClient): void {
+  selectClient(client: AccountantClient | null): void {
     this.selectedClient.set(client);
-    this.loadSelectedClientDossier(client.companyId);
+    this.loadSelectedClientDossier(client?.companyId);
   }
 
   setView(view: DashboardView): void {
@@ -1264,6 +1266,9 @@ export class DashboardComponent implements OnInit {
   }
 
   viewTitle(): string {
+    if (this.currentView() === 'MONTHLY') {
+      return 'Dossier mensuel';
+    }
     if (this.currentView() === 'ADMIN') {
       return 'Administration';
     }
@@ -1282,6 +1287,7 @@ export class DashboardComponent implements OnInit {
       DASHBOARD: this.t('portfolioDashboard'),
       AUDIT: this.t('audit'),
       ADMIN: 'Administration',
+      MONTHLY: 'Dossier mensuel',
       PROFILE: this.t('myProfile')
     };
     return labels[this.currentView()];
